@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Playlist Stats</title>
+<meta name="theme-color" content="#121212">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root{--bg:#121212;--bg2:#1c1c1c;--bg3:#262626;--line:#2e2e2e;--tx:#f2f2f2;--tx2:#a7a7a7;--ac:#1ed760;--star:#ffc93c;--err:#ff6b6b;--r:12px}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+a{color:var(--ac)}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--bg3);border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer}
+button:hover{border-color:#444}
+button.pri{background:var(--ac);color:#000;border-color:var(--ac);font-weight:600}
+button.danger{color:var(--err)}
+select,input[type=search],input[type=text]{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0}
+code{background:var(--bg3);padding:2px 6px;border-radius:6px;word-break:break-all;font-size:13px}
+header{position:sticky;top:0;z-index:5;background:rgba(18,18,18,.96);backdrop-filter:blur(8px);padding:calc(10px + env(safe-area-inset-top)) 12px 8px;border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;gap:8px}
+.top h1{font-size:18px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top h1 span{color:var(--ac)}
+.hbtns{display:flex;gap:6px}
+.hbtns button{width:40px;height:40px;padding:0;font-size:18px}
+#plPick{margin-top:8px}
+#plPick select{width:100%}
+.overview{display:flex;gap:6px;overflow-x:auto;margin-top:8px;scrollbar-width:none}
+.overview::-webkit-scrollbar{display:none}
+.tile{flex:0 0 auto;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:6px 10px;min-width:84px}
+.tile b{display:block;font-size:16px}
+.tile small{color:var(--tx2);font-size:11px}
+.hint{color:var(--tx2);font-size:12px;margin-top:6px}
+.controls{display:grid;grid-template-columns:1fr auto;gap:6px;margin-top:8px}
+.controls .row2{display:flex;gap:6px;grid-column:1/-1}
+.controls .row2 select{flex:1}
+#dir{width:42px;padding:0}
+.status{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));background:#2b2b2b;border:1px solid #3a3a3a;border-radius:20px;padding:8px 14px;z-index:20;font-size:13px;max-width:92vw;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+.err{margin:8px 12px 0;background:#3a1717;border:1px solid #6b2a2a;color:#ffd0d0;border-radius:10px;padding:8px 36px 8px 12px;position:relative;font-size:13px}
+.err .x{position:absolute;right:4px;top:4px;padding:2px 8px;background:none;border:none;font-size:18px;color:#ffd0d0}
+main{padding:6px 8px calc(70px + env(safe-area-inset-bottom))}
+.row{display:flex;align-items:center;gap:10px;padding:8px 6px;border-bottom:1px solid #1f1f1f;cursor:pointer}
+.row:hover{background:#181818}
+.cv{width:52px;height:52px;border-radius:6px;object-fit:cover;background:var(--bg3);flex:0 0 auto}
+.meta{flex:1;min-width:0}
+.tt{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ar{color:var(--tx2);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.e{display:inline-block;background:#555;color:#000;font-size:10px;font-weight:700;border-radius:3px;padding:0 4px;margin-right:5px;vertical-align:2px}
+.stars{display:inline-flex;margin-top:1px;user-select:none;-webkit-user-select:none}
+.stars b{font-size:20px;line-height:1;padding:2px 3px 0 0;color:#3d3d3d;cursor:pointer;font-weight:400}
+.stars b.on{color:var(--star)}
+.num{flex:0 0 auto;text-align:right;min-width:52px;font-weight:600;font-variant-numeric:tabular-nums}
+.num small{display:block;color:var(--tx2);font-weight:400;font-size:11px}
+.empty{color:var(--tx2);text-align:center;padding:30px 10px}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin:12px 4px}
+.card h2{margin:0 0 10px;font-size:18px}
+.card ol{padding-left:20px;margin:0 0 12px}
+.card li{margin-bottom:8px}
+.inl{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.inl input{flex:1;min-width:180px}
+dialog{background:var(--bg2);color:var(--tx);border:1px solid var(--line);border-radius:16px;padding:0;width:min(640px,100vw);max-height:92vh}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+@media (max-width:640px){dialog{margin:auto 0 0;width:100vw;max-width:100vw;border-radius:16px 16px 0 0;max-height:90vh}}
+.dl{padding:14px 16px calc(18px + env(safe-area-inset-bottom));overflow-y:auto;max-height:90vh}
+.dhead{display:flex;gap:12px;align-items:flex-start}
+.dhead img{width:96px;height:96px;border-radius:8px;object-fit:cover;background:var(--bg3);flex:0 0 auto}
+.dhead h2{margin:0;font-size:19px;line-height:1.25}
+.dhead .ar{white-space:normal}
+.dhead .stars b{font-size:28px;padding-right:5px}
+.dnav{display:flex;gap:6px;margin:10px 0 4px;flex-wrap:wrap}
+.dnav .sp{flex:1}
+h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--tx2);margin:18px 0 8px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;font-size:14px}
+.kv dt{color:var(--tx2)}
+.kv dd{margin:0;word-break:break-word}
+.grid4{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px}
+.bar{display:grid;grid-template-columns:120px 1fr 40px;align-items:center;gap:8px;font-size:13px;margin:5px 0}
+.bar i{display:block;height:8px;border-radius:4px;background:var(--bg3);position:relative;overflow:hidden}
+.bar i u{position:absolute;inset:0 auto 0 0;background:var(--ac);border-radius:4px}
+.bar span:last-child{text-align:right;color:var(--tx2);font-variant-numeric:tabular-nums}
+.years{display:flex;align-items:flex-end;gap:4px;height:70px;margin-top:6px}
+.years div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:10px;color:var(--tx2)}
+.years div i{display:block;width:100%;max-width:26px;background:var(--ac);border-radius:3px 3px 0 0;min-height:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chips span{background:var(--bg3);border-radius:12px;padding:2px 9px;font-size:12px}
+.muted{color:var(--tx2);font-size:13px}
+.sec{border-top:1px solid var(--line);padding-top:4px;margin-top:14px}
+.sec:first-of-type{border-top:none}
+.embed{margin-top:10px}
+label.cb{display:flex;gap:8px;align-items:center;margin:6px 0}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>Playlist <span>Stats</span></h1>
+    <div class="hbtns">
+      <button id="bSync" title="Playlist von Spotify aktualisieren">⟳</button>
+      <button id="bSettings" title="Einstellungen, Import, Backup">⚙︎</button>
+    </div>
+  </div>
+  <div id="plPick"></div>
+  <div id="overview" class="overview"></div>
+  <div id="ovHint" class="hint" hidden></div>
+  <div class="controls" id="controls" hidden>
+    <input id="q" type="search" placeholder="Suchen: Titel, Künstler, Album, Genre, Label" autocomplete="off">
+    <button id="dir" title="Richtung umkehren">↓</button>
+    <div class="row2">
+      <select id="sort" title="Sortierung"></select>
+      <select id="fr" title="Bewertung">
+        <option value="all">Alle Bewertungen</option>
+        <option value="unrated">Unbewertet</option>
+        <option value="rated">Bewertet</option>
+        <option value="5">★5</option>
+        <option value="4">★4+</option>
+        <option value="3">★3+</option>
+        <option value="low">★1–2</option>
+      </select>
+      <select id="fl" title="Gehört">
+        <option value="all">Alle Songs</option>
+        <option value="never">Nie gehört</option>
+        <option value="heard">Gehört</option>
+        <option value="skip">Oft übersprungen</option>
+      </select>
+    </div>
+  </div>
+</header>
+<div id="err" class="err" hidden></div>
+<main id="main"><div id="list"></div><div id="sentinel" style="height:1px"></div></main>
+<div id="status" class="status" hidden></div>
+<dialog id="detail"><div class="dl" id="detailBody"></div></dialog>
+<dialog id="settings"><div class="dl" id="settingsBody"></div></dialog>
+
+<script>
+'use strict';
+/* ========= Grundlagen ========= */
+const LS = 'playliststats_';                      // Präfix für alle localStorage-Schlüssel dieses Tools
+const DB_NAME = 'thevizce-playlist-stats';         // eigene IndexedDB nur für dieses Tool
+const DB_VER = 1;
+const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
+const SCOPES = 'playlist-read-private playlist-read-collaborative user-read-recently-played';
+const API = 'https://api.spotify.com/v1';
+const STREAM_MS = 30000;                           // ab 30 s zählt eine Wiedergabe als Stream (wie stats.fm)
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function lsGet(k){ try { return JSON.parse(localStorage.getItem(LS + k) || 'null'); } catch { return null; } }
+function lsSet(k, v){
+  try { localStorage.setItem(LS + k, JSON.stringify(v)); return true; }
+  catch (e) { showErr('Einstellung konnte nicht gespeichert werden (' + e.name + '). Der gemeinsame localStorage deiner Tools ist evtl. voll.'); return false; }
+}
+function lsDel(k){ try { localStorage.removeItem(LS + k); } catch {} }
+
+const S = Object.assign({ clientId:'', playlistId:'', sort:'pos', dir:1, fr:'all', fl:'all', autoFeatures:true }, lsGet('settings') || {});
+const saveS = () => lsSet('settings', S);
+
+const st = {
+  db:null, playlists:[], snap:null, rows:[], view:[], shown:0,
+  ratings:new Map(), feats:new Map(), albums:new Map(), artists:new Map(),
+  agg:new Map(), ranks:new Map(), hist:{count:0, from:0, to:0, songs:0, recent:0},
+  detailIdx:-1, busy:false, q:''
+};
+
+/* ========= Meldungen ========= */
+let stTimer;
+function status(msg, autoHide){
+  const el = $('#status');
+  clearTimeout(stTimer);
+  if (!msg) { el.hidden = true; return; }
+  el.hidden = false; el.textContent = msg;
+  if (autoHide) stTimer = setTimeout(() => el.hidden = true, 3500);
+}
+function showErr(msg){
+  const el = $('#err');
+  el.hidden = false;
+  el.innerHTML = esc(msg) + '<button class="x" aria-label="Schließen">×</button>';
+  el.querySelector('.x').onclick = () => el.hidden = true;
+  console.error(msg);
+}
+function dbErr(e){
+  const quota = e && (e.name === 'QuotaExceededError' || /quota/i.test(e.message || ''));
+  showErr((quota ? 'Speicher voll: ' : 'Speicherfehler: ') + (e?.message || e) +
+    (quota ? ' – Hörverlauf in ⚙︎ löschen oder Browser-Speicher freigeben.' : ''));
+}
+
+/* ========= IndexedDB ========= */
+function openDB(){
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(DB_NAME, DB_VER);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      for (const [n, k] of [['meta','id'],['ratings','id'],['plays','k'],['features','id'],['albums','id'],['artists','id']])
+        if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, { keyPath:k });
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+    r.onblocked = () => rej(new Error('Datenbank ist in einem anderen Tab blockiert'));
+  });
+}
+const idbReq = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const store = (n, m = 'readonly') => st.db.transaction(n, m).objectStore(n);
+const getAll = n => idbReq(store(n).getAll());
+const getOne = (n, k) => idbReq(store(n).get(k));
+function txDone(t){ return new Promise((res, rej) => { t.oncomplete = () => res(); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('Transaktion abgebrochen')); }); }
+function putMany(n, arr){ const t = st.db.transaction(n, 'readwrite'); const s = t.objectStore(n); for (const x of arr) s.put(x); return txDone(t); }
+function clearStore(n){ const t = st.db.transaction(n, 'readwrite'); t.objectStore(n).clear(); return txDone(t); }
+function countStore(n){ return idbReq(store(n).count()); }
+
+/* ========= Spotify-Login (PKCE, ohne Server) ========= */
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const loadTok = () => lsGet('token');
+const loggedIn = () => !!(S.clientId && loadTok()?.refresh);
+
+async function login(){
+  if (!S.clientId) { openSettings(); return; }
+  const verifier = b64u(crypto.getRandomValues(new Uint8Array(64)));
+  const challenge = b64u(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+  const state = b64u(crypto.getRandomValues(new Uint8Array(16)));
+  if (!lsSet('pkce', { verifier, state })) return;
+  location.href = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({
+    client_id:S.clientId, response_type:'code', redirect_uri:REDIRECT,
+    code_challenge_method:'S256', code_challenge:challenge, scope:SCOPES, state
+  });
+}
+async function tokenRequest(params){
+  const r = await fetch('https://accounts.spotify.com/api/token', {
+    method:'POST', headers:{ 'Content-Type':'application/x-www-form-urlencoded' },
+    body:new URLSearchParams({ client_id:S.clientId, ...params })
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error_description || j.error || ('HTTP ' + r.status));
+  return j;
+}
+async function handleCallback(){
+  const p = new URLSearchParams(location.search);
+  if (!p.has('code') && !p.has('error')) return;
+  history.replaceState(null, '', REDIRECT);
+  if (p.get('error')) { showErr('Spotify-Anmeldung abgebrochen: ' + p.get('error')); return; }
+  const pk = lsGet('pkce'); lsDel('pkce');
+  if (!pk || pk.state !== p.get('state')) { showErr('Anmeldung ungültig (state passt nicht) – bitte erneut verbinden.'); return; }
+  try {
+    status('Verbinde mit Spotify …');
+    const j = await tokenRequest({ grant_type:'authorization_code', code:p.get('code'), redirect_uri:REDIRECT, code_verifier:pk.verifier });
+    lsSet('token', { access:j.access_token, refresh:j.refresh_token, exp:Date.now() + j.expires_in * 1000 });
+    status('Mit Spotify verbunden ✓', true);
+  } catch (e) { showErr('Anmeldung fehlgeschlagen: ' + e.message); status(''); }
+}
+let refreshing = null;
+function refreshToken(){
+  if (refreshing) return refreshing;
+  refreshing = (async () => {
+    const t = loadTok();
+    if (!t?.refresh) throw new Error('Nicht mit Spotify verbunden');
+    try {
+      const j = await tokenRequest({ grant_type:'refresh_token', refresh_token:t.refresh });
+      const n = { access:j.access_token, refresh:j.refresh_token || t.refresh, exp:Date.now() + j.expires_in * 1000 };
+      lsSet('token', n);
+      return n;
+    } catch (e) {
+      lsDel('token'); renderAll();
+      throw new Error('Spotify-Anmeldung abgelaufen – bitte in ⚙︎ neu verbinden.');
+    }
+  })().finally(() => refreshing = null);
+  return refreshing;
+}
+async function getAccess(){
+  let t = loadTok();
+  if (!t) throw new Error('Nicht mit Spotify verbunden');
+  if (Date.now() > t.exp - 60000) t = await refreshToken();
+  return t.access;
+}
+async function api(path, retried = false, waits = 0){
+  const r = await fetch(path.startsWith('http') ? path : API + path, { headers:{ Authorization:'Bearer ' + await getAccess() } });
+  if (r.status === 401 && !retried) { await refreshToken(); return api(path, true, waits); }
+  if (r.status === 429) {
+    const w = +r.headers.get('Retry-After') || 5;
+    if (w > 120 || waits > 6) throw new Error('Spotify-Kontingent erschöpft – bitte später erneut versuchen.');
+    status(`Spotify bremst – warte ${w} s …`);
+    await sleep(w * 1000 + 300);
+    return api(path, retried, waits + 1);
+  }
+  if (!r.ok) {
+    let m = ''; try { m = (await r.json()).error?.message || ''; } catch {}
+    const e = new Error(`Spotify ${r.status}${m ? ': ' + m : ''}`); e.status = r.status; throw e;
+  }
+  return r.status === 204 ? null : r.json();
+}
+
+/* ========= Namen normalisieren (für den Abgleich mit dem Hörverlauf) ========= */
+function norm(s){
+  return String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')
+    .replace(/\s*[\(\[][^\)\]]*\b(feat|ft|with|remaster(ed)?|mono|stereo|radio edit|single version|album version)\b[^\)\]]*[\)\]]/g, '')
+    .replace(/\s+-\s+.*\b(remaster(ed)?|mono|stereo|radio edit|single version|album version)\b.*$/, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+const nameKey = (artist, track) => norm(artist) + '|' + norm(track);
+
+/* ========= Playlists ========= */
+async function refreshPlaylists(){
+  status('Lade deine Playlists …');
+  try {
+    const list = []; let url = '/me/playlists?limit=50';
+    while (url) {
+      const j = await api(url);
+      for (const p of j.items || []) if (p) list.push({
+        id:p.id, name:p.name, owner:p.owner?.display_name || p.owner?.id || '',
+        total:p.items?.total ?? p.tracks?.total ?? 0
+      });
+      url = j.next;
+    }
+    st.playlists = list;
+    await putMany('meta', [{ id:'playlists', list }]).catch(dbErr);
+    status('', false);
+    renderAll();
+  } catch (e) { status(''); showErr('Playlists laden: ' + e.message); }
+}
+
+function compact(t, it, pos){
+  const imgs = t.album?.images || [];
+  const small = imgs.length ? imgs[imgs.length - 1].url : '';
+  const mid = (imgs.find(i => i.width && i.width <= 320 && i.width >= 200) || imgs[0] || {}).url || small;
+  return {
+    id:t.id || null, uri:t.uri || '', name:t.name || '(ohne Titel)',
+    artists:(t.artists || []).map(a => ({ id:a.id, name:a.name })),
+    album:{ id:t.album?.id || null, name:t.album?.name || '', date:t.album?.release_date || '', img:small, imgL:mid },
+    dur:t.duration_ms || 0, explicit:!!t.explicit, isrc:t.external_ids?.isrc || '',
+    pop:typeof t.popularity === 'number' ? t.popularity : null,
+    added:it.added_at || '', addedBy:it.added_by?.id || '', local:!!(it.is_local || t.is_local), pos,
+    n:nameKey(t.artists?.[0]?.name, t.name)
+  };
+}
+
+async function syncPlaylist(){
+  if (st.busy) return;
+  if (!loggedIn()) { openSettings(); return; }
+  if (!S.playlistId) { showErr('Bitte zuerst oben eine Playlist auswählen.'); return; }
+  st.busy = true;
+  try {
+    status('Lade Playlist …');
+    const items = [];
+    let url = `/playlists/${S.playlistId}/items?limit=50`, first = true;
+    while (url) {
+      let j;
+      try { j = await api(url); }
+      catch (e) {
+        if (first && (e.status === 404 || e.status === 403)) { url = `/playlists/${S.playlistId}/tracks?limit=50`; first = false; continue; }
+        throw e;
+      }
+      first = false;
+      for (const it of j.items || []) {
+        const t = it.item || it.track;
+        if (!t || (t.type && t.type !== 'track')) continue;
+        items.push(compact(t, it, items.length));
+      }
+      status(`Lade Playlist … ${items.length} / ${j.total ?? '?'}`);
+      url = j.next;
+    }
+    const meta = st.playlists.find(p => p.id === S.playlistId);
+    const snap = { id:'pl:' + S.playlistId, pid:S.playlistId, name:meta?.name || st.snap?.name || 'Playlist', items, loadedAt:Date.now() };
+    try { await putMany('meta', [snap]); } catch (e) { dbErr(e); }
+    st.snap = snap;
+    buildRows(); renderAll();
+    await enrich();
+    status('Playlist aktuell ✓', true);
+  } catch (e) { status(''); showErr('Playlist laden: ' + e.message); }
+  finally { st.busy = false; }
+}
+
+/* ========= Zusatzinfos: Alben (Label), Künstler (Genres), Audio-Features ========= */
+async function enrich(){
+  const rows = st.snap?.items || [];
+  const albIds = [...new Set(rows.map(r => r.album.id).filter(id => id && !st.albums.has(id)))];
+  try {
+    for (let i = 0; i < albIds.length; i += 20) {
+      const j = await api('/albums?ids=' + albIds.slice(i, i + 20).join(','));
+      const out = (j.albums || []).filter(Boolean).map(a => ({ id:a.id, label:a.label || '', type:a.album_type || '', total:a.total_tracks || 0, genres:a.genres || [] }));
+      await putMany('albums', out); out.forEach(a => st.albums.set(a.id, a));
+      status(`Album-Infos … ${Math.min(i + 20, albIds.length)} / ${albIds.length}`);
+    }
+  } catch (e) { showErr('Album-Infos (Label) gerade nicht verfügbar: ' + e.message); }
+
+  const artIds = [...new Set(rows.flatMap(r => r.artists.map(a => a.id)).filter(id => id && !st.artists.has(id)))];
+  try {
+    for (let i = 0; i < artIds.length; i += 50) {
+      const j = await api('/artists?ids=' + artIds.slice(i, i + 50).join(','));
+      const out = (j.artists || []).filter(Boolean).map(a => ({ id:a.id, genres:a.genres || [], followers:a.followers?.total ?? null, pop:a.popularity ?? null }));
+      await putMany('artists', out); out.forEach(a => st.artists.set(a.id, a));
+      status(`Künstler-Infos … ${Math.min(i + 50, artIds.length)} / ${artIds.length}`);
+    }
+  } catch (e) { showErr('Künstler-Infos (Genres) gerade nicht verfügbar: ' + e.message); }
+
+  if (S.autoFeatures) await loadFeatures(false);
+  renderAll();
+}
+
+async function loadFeatures(retryMissing){
+  const MONTH = 30 * 864e5;
+  const ids = [...new Set((st.snap?.items || []).map(r => r.id).filter(id => {
+    if (!id) return false;
+    const f = st.feats.get(id);
+    return !f || (!f.ok && (retryMissing || Date.now() - f.t > MONTH));
+  }))];
+  if (!ids.length) return;
+  let found = 0, waits = 0;
+  for (let i = 0; i < ids.length; i += 40) {
+    const batch = ids.slice(i, i + 40);
+    let j;
+    try {
+      const r = await fetch('https://api.reccobeats.com/v1/audio-features?ids=' + batch.join(','));
+      if (r.status === 429 && waits < 5) { waits++; status('ReccoBeats bremst – warte …'); await sleep(6000); i -= 40; continue; }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      j = await r.json();
+    } catch (e) {
+      showErr('Audio-Features (ReccoBeats) gerade nicht erreichbar: ' + e.message + '. Später in ⚙︎ erneut versuchen.');
+      break;
+    }
+    const list = Array.isArray(j) ? j : (j.content || j.data || j.audio_features || []);
+    const out = [], seen = new Set();
+    for (const f of list) {
+      if (!f) continue;
+      const m = String(f.href || f.uri || '').match(/track[\/:]([A-Za-z0-9]{22})/);
+      const id = m ? m[1] : (batch.includes(f.id) ? f.id : null);
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      out.push({ id, ok:true, t:Date.now(), tempo:f.tempo, key:f.key, mode:f.mode, energy:f.energy, danceability:f.danceability,
+        valence:f.valence, acousticness:f.acousticness, instrumentalness:f.instrumentalness, speechiness:f.speechiness,
+        liveness:f.liveness, loudness:f.loudness });
+    }
+    for (const id of batch) if (!seen.has(id)) out.push({ id, ok:false, t:Date.now() });
+    try { await putMany('features', out); } catch (e) { dbErr(e); break; }
+    out.forEach(f => st.feats.set(f.id, f));
+    found += seen.size;
+    status(`Audio-Features … ${Math.min(i + 40, ids.length)} / ${ids.length} (${found} gefunden)`);
+    await sleep(250);
+  }
+}
+
+/* ========= Hörverlauf ========= */
+function toPlay(e){
+  if (!e || typeof e !== 'object') return null;
+  if (e.ts !== undefined) {               // Extended Streaming History
+    if (!e.spotify_track_uri || !e.master_metadata_track_name) return null;
+    const t = Date.parse(e.ts); if (!t) return null;
+    return { k:t + '|' + e.spotify_track_uri, t, n:nameKey(e.master_metadata_album_artist_name, e.master_metadata_track_name),
+             u:e.spotify_track_uri, ms:e.ms_played | 0, src:'x' };
+  }
+  if (e.endTime !== undefined) {          // einfacher Verlauf aus „Kontodaten“ (letztes Jahr)
+    if (!e.trackName || !e.artistName || e.artistName === 'Unknown Artist') return null;
+    const t = Date.parse(String(e.endTime).replace(' ', 'T') + ':00Z'); if (!t) return null;
+    const n = nameKey(e.artistName, e.trackName);
+    return { k:t + '|' + n, t, n, u:null, ms:e.msPlayed | 0, src:'b' };
+  }
+  return null;
+}
+
+async function syncRecent(){
+  try {
+    const j = await api('/me/player/recently-played?limit=50');
+    const out = (j.items || []).filter(x => x.track?.uri).map(x => {
+      const t = Date.parse(x.played_at);
+      return { k:t + '|' + x.track.uri, t, n:nameKey(x.track.artists?.[0]?.name, x.track.name), u:x.track.uri, ms:x.track.duration_ms || 0, src:'r' };
+    });
+    if (out.length) await putMany('plays', out);
+    return out.length;
+  } catch (e) { console.warn('Letzte Wiedergaben:', e); return 0; }
+}
+
+async function computeStats(){
+  const agg = new Map(), later = [];
+  let maxX = 0, count = 0, from = 0, to = 0, recent = 0;
+  const add = p => {
+    let a = agg.get(p.n);
+    if (!a) { a = { streams:0, ms:0, skips:0, first:0, last:0, years:{} }; agg.set(p.n, a); }
+    a.ms += p.ms;
+    if (p.ms >= STREAM_MS) {
+      a.streams++;
+      const y = new Date(p.t).getUTCFullYear(); a.years[y] = (a.years[y] || 0) + 1;
+      if (!a.first || p.t < a.first) a.first = p.t;
+      if (p.t > a.last) a.last = p.t;
+    } else a.skips++;
+    count++;
+    if (!from || p.t < from) from = p.t;
+    if (p.t > to) to = p.t;
+  };
+  // in Blöcken lesen (schneller als ein Cursor, schont den Speicher)
+  let lastKey = null;
+  while (true) {
+    const range = lastKey === null ? null : IDBKeyRange.lowerBound(lastKey, true);
+    const batch = await idbReq(store('plays').getAll(range, 20000));
+    if (!batch.length) break;
+    for (const p of batch) { if (p.src === 'x') { add(p); if (p.t > maxX) maxX = p.t; } else later.push(p); }
+    lastKey = batch[batch.length - 1].k;
+    if (batch.length < 20000) break;
+  }
+  // Überschneidungen vermeiden: Extended > einfacher Verlauf > selbst mitgeschrieben
+  let maxB = maxX;
+  for (const p of later) if (p.src === 'b' && p.t > maxX) { add(p); if (p.t > maxB) maxB = p.t; }
+  for (const p of later) if (p.src === 'r' && p.t > maxB) { add(p); recent++; }
+  const ranked = [...agg.entries()].filter(([, a]) => a.streams).sort((a, b) => b[1].streams - a[1].streams);
+  st.ranks = new Map(ranked.map(([k], i) => [k, i + 1]));
+  st.agg = agg;
+  st.hist = { count, from, to, songs:ranked.length, recent };
+}
+
+async function recompute(){
+  status('Berechne Statistik …');
+  try { await computeStats(); } catch (e) { dbErr(e); }
+  buildRows(); renderAll(); status('');
+}
+
+function loadJSZip(){
+  if (window.JSZip) return Promise.resolve();
+  return new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+    s.onload = res; s.onerror = () => rej(new Error('ZIP-Bibliothek konnte nicht geladen werden – entpacke die ZIP und wähle die JSON-Dateien.'));
+    document.head.appendChild(s);
+  });
+}
+
+async function importFiles(files){
+  const jsons = [];
+  try {
+    status('Lese Dateien …');
+    for (const f of files) {
+      if (/\.zip$/i.test(f.name)) {
+        await loadJSZip();
+        const z = await JSZip.loadAsync(f);
+        for (const [name, entry] of Object.entries(z.files)) {
+          const base = name.split('/').pop();
+          if (entry.dir || !/\.json$/i.test(base) || !/(streaming_?history|endsong)/i.test(base) || /video/i.test(base)) continue;
+          jsons.push({ name:base, text:await entry.async('string') });
+        }
+      } else if (/\.json$/i.test(f.name)) jsons.push({ name:f.name, text:await f.text() });
+    }
+  } catch (e) { status(''); showErr('Import: ' + e.message); return; }
+  if (!jsons.length) { status(''); showErr('Keine passenden Dateien gefunden. Erwartet: Streaming_History_Audio_*.json, endsong_*.json oder StreamingHistory_music_*.json (oder die ZIP von Spotify).'); return; }
+  let added = 0;
+  for (const { name, text } of jsons) {
+    let arr; try { arr = JSON.parse(text); } catch { showErr(name + ' ist kein gültiges JSON – übersprungen.'); continue; }
+    if (!Array.isArray(arr)) continue;
+    const plays = arr.map(toPlay).filter(Boolean);
+    for (let i = 0; i < plays.length; i += 5000) {
+      try { await putMany('plays', plays.slice(i, i + 5000)); }
+      catch (e) { dbErr(e); status(''); await recompute(); return; }
+    }
+    added += plays.length;
+    status(`${name}: ${plays.length.toLocaleString('de-DE')} Song-Wiedergaben`);
+  }
+  await recompute();
+  status(`Import fertig: ${added.toLocaleString('de-DE')} Song-Wiedergaben übernommen ✓`, true);
+  if (st.settingsOpen) renderSettings();
+}
+
+/* ========= Bewertungen ========= */
+const rid = r => r.id || r.uri || ('n:' + r.n);
+const rat = r => st.ratings.get(rid(r))?.r || 0;
+async function setRating(r, val){
+  const id = rid(r);
+  if (rat(r) === val) val = 0;                 // gleiche Sterne nochmal tippen = Bewertung entfernen
+  const o = { id, r:val, name:r.name, artist:r.artists.map(a => a.name).join(', '), t:Date.now() };
+  st.ratings.set(id, o);
+  try { await putMany('ratings', [o]); } catch (e) { dbErr(e); }
+  document.querySelectorAll(`[data-rid="${CSS.escape(id)}"]`).forEach(el => el.outerHTML = starsHtml(val, id));
+  renderOverview();
+}
+const starsHtml = (v, id) => `<div class="stars" data-rid="${esc(id)}">${[1,2,3,4,5].map(n => `<b data-s="${n}" class="${n <= v ? 'on' : ''}">★</b>`).join('')}</div>`;
+
+/* ========= Ansicht ========= */
+const ft = r => { const f = r.id && st.feats.get(r.id); return f && f.ok ? f : null; };
+const fmtDate = t => t ? new Date(t).toLocaleDateString('de-DE', { day:'2-digit', month:'2-digit', year:'numeric' }) : '–';
+const fmtRel = d => !d ? '–' : /^\d{4}-\d{2}-\d{2}$/.test(d) ? fmtDate(Date.parse(d)) : d;
+const fmtDur = ms => { const s = Math.round(ms / 1000); const h = Math.floor(s / 3600); const m = Math.floor(s % 3600 / 60); return (h ? h + ':' + String(m).padStart(2,'0') : m) + ':' + String(s % 60).padStart(2,'0'); };
+const fmtTime = ms => { const m = Math.round(ms / 60000); return m < 60 ? m + ' Min' : (m / 60).toFixed(m < 600 ? 1 : 0).replace('.', ',') + ' Std'; };
+const fmtNum = n => Number(n || 0).toLocaleString('de-DE');
+const pct = v => v == null ? '–' : Math.round(v * 100) + ' %';
+const KEYS = ['C','C♯/D♭','D','D♯/E♭','E','F','F♯/G♭','G','G♯/A♭','A','A♯/B♭','H'];
+const keyName = f => (f.key == null || f.key < 0) ? '–' : KEYS[f.key] + (f.mode === 1 ? '-Dur' : f.mode === 0 ? '-Moll' : '');
+
+const SORTS = {
+  pos:     ['Playlist-Reihenfolge', r => r.pos, 1],
+  added:   ['Hinzugefügt', r => r.added || null, -1],
+  name:    ['Titel', r => r.name.toLowerCase(), 1],
+  artist:  ['Künstler', r => (r.artists[0]?.name || '').toLowerCase(), 1],
+  rating:  ['Bewertung', r => rat(r) || null, -1],
+  streams: ['Streams', r => r.stats?.streams || 0, -1],
+  minutes: ['Hörzeit', r => r.stats?.ms || 0, -1],
+  last:    ['Zuletzt gehört', r => r.stats?.last || null, -1],
+  first:   ['Zuerst gehört', r => r.stats?.first || null, 1],
+  skips:   ['Übersprungen', r => r.stats?.skips || 0, -1],
+  release: ['Release', r => r.album.date || null, -1],
+  dur:     ['Länge', r => r.dur, -1],
+  pop:     ['Popularität', r => r.pop, -1],
+  tempo:   ['Tempo (BPM)', r => ft(r)?.tempo ?? null, -1],
+  energy:  ['Energy', r => ft(r)?.energy ?? null, -1],
+  dance:   ['Tanzbarkeit', r => ft(r)?.danceability ?? null, -1],
+  valence: ['Stimmung (fröhlich)', r => ft(r)?.valence ?? null, -1],
+  acoustic:['Akustisch', r => ft(r)?.acousticness ?? null, -1],
+};
+
+function buildRows(){
+  st.rows = (st.snap?.items || []).map(it => ({ ...it, stats:st.agg.get(it.n) || null }));
+}
+
+function rowGenres(r){ return [...new Set(r.artists.flatMap(a => st.artists.get(a.id)?.genres || []))]; }
+
+function applyView(){
+  const q = st.q.trim().toLowerCase();
+  let v = st.rows.filter(r => {
+    const R = rat(r);
+    switch (S.fr) {
+      case 'unrated': if (R) return false; break;
+      case 'rated': if (!R) return false; break;
+      case '5': if (R < 5) return false; break;
+      case '4': if (R < 4) return false; break;
+      case '3': if (R < 3) return false; break;
+      case 'low': if (!R || R > 2) return false; break;
+    }
+    const s = r.stats;
+    if (S.fl === 'never' && s?.streams) return false;
+    if (S.fl === 'heard' && !s?.streams) return false;
+    if (S.fl === 'skip' && !(s && s.skips >= 3 && s.skips > s.streams)) return false;
+    if (q) {
+      const hay = [r.name, r.album.name, ...r.artists.map(a => a.name), st.albums.get(r.album.id)?.label || '', ...rowGenres(r)].join(' ').toLowerCase();
+      if (!q.split(/\s+/).every(w => hay.includes(w))) return false;
+    }
+    return true;
+  });
+  const fn = (SORTS[S.sort] || SORTS.pos)[1], d = S.dir;
+  v.sort((a, b) => {
+    const x = fn(a), y = fn(b);
+    if (x == null && y == null) return a.pos - b.pos;
+    if (x == null) return 1;
+    if (y == null) return -1;
+    if (x === y) return a.pos - b.pos;
+    return (x < y ? -1 : 1) * d;
+  });
+  st.view = v;
+  st.shown = 0;
+  $('#list').innerHTML = v.length ? '' : `<div class="empty">Keine Songs für diese Auswahl.</div>`;
+  appendMore();
+}
+
+function numCell(r){
+  const f = ft(r), s = r.stats;
+  switch (S.sort) {
+    case 'tempo': return f ? `${Math.round(f.tempo)}<small>BPM</small>` : '–';
+    case 'energy': return f ? `${pct(f.energy)}<small>Energy</small>` : '–';
+    case 'dance': return f ? `${pct(f.danceability)}<small>Tanzbar</small>` : '–';
+    case 'valence': return f ? `${pct(f.valence)}<small>Stimmung</small>` : '–';
+    case 'acoustic': return f ? `${pct(f.acousticness)}<small>Akustik</small>` : '–';
+    case 'release': return `${esc((r.album.date || '–').slice(0, 4))}<small>Release</small>`;
+    case 'added': return `${r.added ? fmtDate(Date.parse(r.added)).slice(0, 6) + r.added.slice(2, 4) : '–'}<small>hinzugef.</small>`;
+    case 'dur': return `${fmtDur(r.dur)}<small>Länge</small>`;
+    case 'pop': return `${r.pop ?? '–'}<small>Popularität</small>`;
+    case 'minutes': return `${s ? fmtTime(s.ms) : '–'}<small>Hörzeit</small>`;
+    case 'last': return `${s?.last ? fmtDate(s.last).slice(0, 6) + String(new Date(s.last).getFullYear()).slice(2) : '–'}<small>zuletzt</small>`;
+    case 'first': return `${s?.first ? fmtDate(s.first).slice(0, 6) + String(new Date(s.first).getFullYear()).slice(2) : '–'}<small>zuerst</small>`;
+    case 'skips': return `${s?.skips || 0}<small>übersprungen</small>`;
+  }
+  if (!st.hist.count) return '';
+  return `${fmtNum(s?.streams || 0)}<small>Streams</small>`;
+}
+
+function rowHtml(r, i){
+  const img = r.album.img ? `<img class="cv" loading="lazy" alt="" src="${esc(r.album.img)}">` : `<div class="cv"></div>`;
+  return `<div class="row" data-i="${i}">${img}<div class="meta"><div class="tt">${r.explicit ? '<span class="e">E</span>' : ''}${esc(r.name)}</div>` +
+    `<div class="ar">${esc(r.artists.map(a => a.name).join(', '))}</div>${starsHtml(rat(r), rid(r))}</div><div class="num">${numCell(r)}</div></div>`;
+}
+function appendMore(){
+  if (st.shown >= st.view.length) return;
+  const end = Math.min(st.shown + 120, st.view.length);
+  let h = '';
+  for (let i = st.shown; i < end; i++) h += rowHtml(st.view[i], i);
+  $('#list').insertAdjacentHTML('beforeend', h);
+  st.shown = end;
+}
+
+function renderPicker(){
+  const el = $('#plPick');
+  if (!loggedIn() && !st.snap) { el.innerHTML = ''; return; }
+  const list = st.playlists.length ? st.playlists : (st.snap ? [{ id:st.snap.pid, name:st.snap.name, total:st.snap.items.length }] : []);
+  if (!list.length) { el.innerHTML = loggedIn() ? '<button id="loadPl">Playlists laden</button>' : ''; const b = $('#loadPl'); if (b) b.onclick = refreshPlaylists; return; }
+  el.innerHTML = `<select id="plSel"><option value="">– Playlist wählen –</option>` +
+    list.map(p => `<option value="${esc(p.id)}" ${p.id === S.playlistId ? 'selected' : ''}>${esc(p.name)} (${fmtNum(p.total)})</option>`).join('') + `</select>`;
+  $('#plSel').onchange = async e => {
+    S.playlistId = e.target.value; saveS();
+    st.snap = S.playlistId ? (await getOne('meta', 'pl:' + S.playlistId).catch(() => null)) : null;
+    buildRows(); renderAll();
+    if (S.playlistId && !st.snap) syncPlaylist();
+  };
+}
+
+function renderOverview(){
+  const ov = $('#overview'), hint = $('#ovHint');
+  if (!st.snap) { ov.innerHTML = ''; hint.hidden = true; return; }
+  const rows = st.rows;
+  const rated = rows.filter(r => rat(r) > 0);
+  const avg = rated.length ? rated.reduce((s, r) => s + rat(r), 0) / rated.length : 0;
+  const tile = (v, l) => `<div class="tile"><b>${v}</b><small>${l}</small></div>`;
+  let h = tile(fmtNum(rows.length), 'Songs') + tile(fmtTime(rows.reduce((s, r) => s + r.dur, 0)), 'Gesamtlänge') +
+    tile(`${fmtNum(rated.length)} <small>(${rows.length ? Math.round(rated.length / rows.length * 100) : 0} %)</small>`, 'bewertet') +
+    tile(avg ? '★ ' + avg.toFixed(2).replace('.', ',') : '–', 'Ø Bewertung');
+  if (st.hist.count) {
+    const streams = rows.reduce((s, r) => s + (r.stats?.streams || 0), 0);
+    const ms = rows.reduce((s, r) => s + (r.stats?.ms || 0), 0);
+    const never = rows.filter(r => !r.stats?.streams).length;
+    h += tile(fmtNum(streams), 'Streams dieser Songs') + tile(fmtTime(ms), 'Hörzeit') + tile(fmtNum(never), 'nie gehört');
+    hint.hidden = false;
+    hint.textContent = `Hörverlauf: ${fmtNum(st.hist.count)} Wiedergaben vom ${fmtDate(st.hist.from)} bis ${fmtDate(st.hist.to)}`;
+  } else {
+    hint.hidden = false;
+    hint.textContent = 'Noch kein Hörverlauf – in ⚙︎ deinen Spotify-Export importieren. Ab jetzt schreibt das Tool deine letzten Wiedergaben bei jedem Öffnen mit.';
+  }
+  ov.innerHTML = h;
+}
+
+function renderMainEmpty(){
+  const L = $('#list');
+  if (!S.clientId) {
+    L.innerHTML = `<div class="card"><h2>Einrichten (einmalig)</h2><ol>
+      <li>Öffne <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a> und melde dich mit deinem Spotify-Konto an (Premium nötig).</li>
+      <li><b>Create app</b>: Name und Beschreibung beliebig. Bei <b>Redirect URIs</b> genau diese Adresse eintragen und auf <b>Add</b> tippen:<br><code>${esc(REDIRECT)}</code> <button data-copy="${esc(REDIRECT)}">Kopieren</button></li>
+      <li>Bei „Which API/SDKs are you planning to use?“ <b>Web API</b> ankreuzen und speichern.</li>
+      <li>In der App unter <b>Settings</b> die <b>Client ID</b> kopieren und hier einfügen:</li></ol>
+      <div class="inl"><input id="cidMain" type="text" placeholder="Client ID" autocomplete="off" spellcheck="false"><button class="pri" id="cidMainSave">Speichern &amp; verbinden</button></div>
+      <p class="muted">Die Client ID ist kein Geheimnis – der Login läuft per PKCE direkt zwischen deinem Browser und Spotify, ohne Server.</p></div>`;
+    $('#cidMainSave').onclick = () => { const v = $('#cidMain').value.trim(); if (!/^[a-f0-9]{32}$/i.test(v)) { showErr('Die Client ID sieht nicht richtig aus (32 Zeichen, 0–9 und a–f).'); return; } S.clientId = v; saveS(); login(); };
+    return true;
+  }
+  if (!loggedIn() && !st.snap) {
+    L.innerHTML = `<div class="card"><h2>Mit Spotify verbinden</h2><p>Damit das Tool deine Playlists lesen und deine letzten Wiedergaben mitschreiben kann.</p><button class="pri" id="connMain">Mit Spotify verbinden</button></div>`;
+    $('#connMain').onclick = login;
+    return true;
+  }
+  if (!st.snap) {
+    L.innerHTML = `<div class="empty">${S.playlistId ? 'Playlist wird geladen …' : 'Wähle oben deine Playlist.'}</div>`;
+    return true;
+  }
+  return false;
+}
+
+function renderAll(){
+  renderPicker();
+  renderOverview();
+  $('#controls').hidden = !st.snap;
+  $('#sort').value = S.sort; $('#fr').value = S.fr; $('#fl').value = S.fl;
+  $('#dir').textContent = S.dir === 1 ? '↑' : '↓';
+  if (renderMainEmpty()) { st.view = []; return; }
+  applyView();
+}
+
+/* ========= Detailansicht ========= */
+function openDetail(i){
+  const r = st.view[i]; if (!r) return;
+  st.detailIdx = i;
+  const al = st.albums.get(r.album.id) || {};
+  const arts = r.artists.map(a => st.artists.get(a.id)).filter(Boolean);
+  const genres = [...new Set([...arts.flatMap(a => a.genres || []), ...(al.genres || [])])];
+  const f = ft(r), fe = r.id && st.feats.get(r.id), s = r.stats;
+  const kv = pairs => `<dl class="kv">${pairs.filter(p => p[1] !== null && p[1] !== undefined && p[1] !== '').map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
+  const tile = (v, l) => `<div class="tile"><b>${v}</b><small>${l}</small></div>`;
+
+  let stats;
+  if (!st.hist.count) stats = `<p class="muted">Noch kein Hörverlauf importiert (⚙︎ → Hörverlauf).</p>`;
+  else if (!s) stats = `<p class="muted">In deinem Hörverlauf nicht gefunden – nie gehört (oder unter anderem Titel/Künstler gespeichert).</p>`;
+  else {
+    const ys = Object.entries(s.years).sort((a, b) => a[0] - b[0]);
+    const mx = Math.max(1, ...ys.map(y => y[1]));
+    stats = `<div class="grid4">${tile(fmtNum(s.streams), 'Streams')}${tile(fmtTime(s.ms), 'Hörzeit')}${tile(fmtNum(s.skips), 'unter 30 s')}${tile(st.ranks.get(r.n) ? '#' + fmtNum(st.ranks.get(r.n)) : '–', 'von ' + fmtNum(st.hist.songs) + ' Songs')}${tile(fmtDate(s.first), 'zuerst gehört')}${tile(fmtDate(s.last), 'zuletzt gehört')}</div>` +
+      (ys.length > 1 ? `<div class="years">${ys.map(([y, c]) => `<div title="${c} Streams"><span>${c}</span><i style="height:${Math.round(c / mx * 48) + 2}px"></i>'${y.slice(2)}</div>`).join('')}</div>` : '');
+  }
+
+  let audio;
+  if (f) {
+    const bar = (l, v) => `<div class="bar"><span>${l}</span><i><u style="width:${Math.round((v || 0) * 100)}%"></u></i><span>${pct(v)}</span></div>`;
+    audio = kv([['Tempo', f.tempo != null ? Math.round(f.tempo) + ' BPM' : '–'], ['Tonart', keyName(f)], ['Lautheit', f.loudness != null ? f.loudness.toFixed(1).replace('.', ',') + ' dB' : '–']]) +
+      bar('Energy', f.energy) + bar('Tanzbarkeit', f.danceability) + bar('Stimmung', f.valence) + bar('Akustisch', f.acousticness) +
+      bar('Instrumental', f.instrumentalness) + bar('Gesprochen', f.speechiness) + bar('Live', f.liveness);
+  } else audio = `<p class="muted">${fe && !fe.ok ? 'Bei ReccoBeats für diesen Song nichts gefunden.' : r.local ? 'Lokale Datei – keine Audio-Features.' : 'Noch nicht geladen (⚙︎ → Audio-Features).'}</p>`;
+
+  const by = r.addedBy ? ` <span class="muted">von ${esc(r.addedBy)}</span>` : '';
+  $('#detailBody').innerHTML = `
+    <div class="dhead">${r.album.imgL ? `<img src="${esc(r.album.imgL)}" alt="">` : ''}
+      <div><h2>${r.explicit ? '<span class="e">E</span>' : ''}${esc(r.name)}</h2><div class="ar">${esc(r.artists.map(a => a.name).join(', '))}</div>${starsHtml(rat(r), rid(r))}</div></div>
+    <div class="dnav"><button data-nav="-1" ${i <= 0 ? 'disabled' : ''}>‹</button><button data-nav="1" ${i >= st.view.length - 1 ? 'disabled' : ''}>›</button>
+      ${r.id ? `<button data-play>▶ Anhören</button><a href="https://open.spotify.com/track/${esc(r.id)}" target="_blank" rel="noopener"><button>In Spotify</button></a>` : ''}
+      <span class="sp"></span><button data-close>✕</button></div>
+    <div class="embed" id="embed"></div>
+    <div class="sec"><h3>Deine Statistik</h3>${stats}</div>
+    <div class="sec"><h3>Song</h3>${kv([
+      ['Hinzugefügt', r.added ? fmtDate(Date.parse(r.added)) + by : '–'],
+      ['Position', '#' + (r.pos + 1)],
+      ['Album', esc(r.album.name) + (al.type ? ` <span class="muted">(${esc(al.type === 'single' ? 'Single' : al.type === 'compilation' ? 'Compilation' : 'Album')}${al.total ? ', ' + al.total + ' Titel' : ''})</span>` : '')],
+      ['Release', esc(fmtRel(r.album.date))],
+      ['Label', esc(al.label || '')],
+      ['Länge', fmtDur(r.dur)],
+      ['Explicit', r.explicit ? 'ja' : 'nein'],
+      ['Popularität', r.pop != null ? r.pop + ' / 100' : null],
+      ['ISRC', esc(r.isrc)],
+      ['Künstler-Follower', arts.length && arts[0].followers != null ? fmtNum(arts[0].followers) : null],
+      ['Lokale Datei', r.local ? 'ja' : null],
+    ])}${genres.length ? `<h3>Genres</h3><div class="chips">${genres.map(g => `<span>${esc(g)}</span>`).join('')}</div>` : ''}</div>
+    <div class="sec"><h3>Audio-Features</h3>${audio}<p class="muted" style="margin-top:8px">Quelle: ReccoBeats (Spotify liefert diese Werte nicht mehr).</p></div>`;
+  const dlg = $('#detail');
+  if (!dlg.open) dlg.showModal();
+  $('#detailBody').scrollTop = 0;
+}
+
+/* ========= Einstellungen ========= */
+async function renderSettings(){
+  const featOk = [...st.feats.values()].filter(f => f.ok).length;
+  const featMiss = [...st.feats.values()].filter(f => !f.ok).length;
+  let storage = '';
+  try {
+    const e = await navigator.storage?.estimate?.();
+    const p = await navigator.storage?.persisted?.();
+    if (e) storage = `Belegt (alle Tools dieser Adresse): ${(e.usage / 1048576).toFixed(1).replace('.', ',')} MB · ${p ? 'dauerhaft gespeichert ✓' : 'nicht als dauerhaft markiert'}`;
+  } catch {}
+  const tok = loggedIn();
+  $('#settingsBody').innerHTML = `
+    <div class="dnav"><h2 style="margin:0;font-size:19px">Einstellungen</h2><span class="sp"></span><button data-close>✕</button></div>
+
+    <div class="sec"><h3>Spotify</h3>
+      <p class="muted">Redirect URI für dein Spotify-Dashboard:<br><code>${esc(REDIRECT)}</code> <button data-copy="${esc(REDIRECT)}">Kopieren</button></p>
+      <div class="inl"><input id="cid" type="text" placeholder="Client ID" value="${esc(S.clientId)}" autocomplete="off" spellcheck="false"><button id="cidSave">Speichern</button></div>
+      <p>${tok ? 'Verbunden ✓' : 'Nicht verbunden'}</p>
+      <div class="inl">${tok ? '<button id="logout">Abmelden</button><button id="plReload">Playlists neu laden</button>' : '<button class="pri" id="conn">Mit Spotify verbinden</button>'}</div>
+    </div>
+
+    <div class="sec"><h3>Hörverlauf (Streams)</h3>
+      <p>${st.hist.count ? `${fmtNum(st.hist.count)} Wiedergaben vom ${fmtDate(st.hist.from)} bis ${fmtDate(st.hist.to)}${st.hist.recent ? ` · davon ${fmtNum(st.hist.recent)} vom Tool mitgeschrieben` : ''}` : 'Noch nichts importiert.'}</p>
+      <p class="muted">So bekommst du ihn: <a href="https://www.spotify.com/account/privacy/" target="_blank" rel="noopener">spotify.com/account/privacy</a> → „Daten herunterladen“ → <b>Erweiterter Streamingverlauf</b> anhaken → anfordern und per Mail bestätigen. Das dauert bis zu 30 Tage, der Download-Link gilt dann nur 14 Tage. Die ZIP direkt hier auswählen (oder die JSON-Dateien daraus). Die schnelleren „Kontodaten“ (nur letztes Jahr, ohne Skips-Details) gehen auch.</p>
+      <div class="inl"><input type="file" id="histFile" multiple accept=".json,.zip,application/json,application/zip"></div>
+      <div class="inl" style="margin-top:8px">${tok ? '<button id="recentNow">Letzte Wiedergaben jetzt holen</button>' : ''}<button class="danger" id="histDel">Hörverlauf löschen</button></div>
+      <p class="muted">Ein Stream zählt ab 30 Sekunden Wiedergabe (wie bei stats.fm). Mehrfach-Import derselben Dateien ist unschädlich.</p>
+    </div>
+
+    <div class="sec"><h3>Audio-Features</h3>
+      <p>${fmtNum(featOk)} geladen · ${fmtNum(featMiss)} nicht gefunden</p>
+      <label class="cb"><input type="checkbox" id="autoF" ${S.autoFeatures ? 'checked' : ''}> nach dem Aktualisieren automatisch laden</label>
+      <div class="inl"><button id="featLoad">Fehlende jetzt laden</button><button id="featRetry">Nicht gefundene erneut versuchen</button></div>
+    </div>
+
+    <div class="sec"><h3>Backup</h3>
+      <label class="cb"><input type="checkbox" id="bkPlays"> Hörverlauf mit exportieren (kann groß werden)</label>
+      <div class="inl"><button id="bkExp">JSON exportieren</button><label><button id="bkImpBtn">JSON importieren</button><input type="file" id="bkImp" accept=".json,application/json" hidden></label></div>
+      <p class="muted">${fmtNum([...st.ratings.values()].filter(x => x.r).length)} Bewertungen gespeichert. ${esc(storage)}</p>
+    </div>`;
+  st.settingsOpen = true;
+}
+function openSettings(){ renderSettings().then(() => { const d = $('#settings'); if (!d.open) d.showModal(); }); }
+
+async function exportBackup(withPlays){
+  try {
+    const data = { tool:'thevizce-playlist-stats', version:1, exported:new Date().toISOString(),
+      settings:{ clientId:S.clientId, playlistId:S.playlistId }, ratings:[...st.ratings.values()] };
+    if (withPlays) data.plays = await getAll('plays');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type:'application/json' }));
+    a.download = `playlist-stats-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  } catch (e) { showErr('Export fehlgeschlagen: ' + e.message); }
+}
+async function importBackup(file){
+  try {
+    const d = JSON.parse(await file.text());
+    if (d.tool !== 'thevizce-playlist-stats') throw new Error('Das ist kein Backup dieses Tools.');
+    const merged = [];
+    for (const x of d.ratings || []) { const cur = st.ratings.get(x.id); if (!cur || (x.t || 0) > (cur.t || 0)) { merged.push(x); st.ratings.set(x.id, x); } }
+    if (merged.length) await putMany('ratings', merged);
+    if (Array.isArray(d.plays)) for (let i = 0; i < d.plays.length; i += 5000) await putMany('plays', d.plays.slice(i, i + 5000));
+    if (!S.clientId && d.settings?.clientId) { S.clientId = d.settings.clientId; saveS(); }
+    if (!S.playlistId && d.settings?.playlistId) { S.playlistId = d.settings.playlistId; saveS(); }
+    await recompute();
+    status(`Backup übernommen: ${merged.length} Bewertungen${d.plays ? ', ' + fmtNum(d.plays.length) + ' Wiedergaben' : ''} ✓`, true);
+    renderSettings();
+  } catch (e) { e.name === 'QuotaExceededError' ? dbErr(e) : showErr('Import fehlgeschlagen: ' + e.message); }
+}
+
+/* ========= Bedienung ========= */
+function bindUI(){
+  const sel = $('#sort');
+  sel.innerHTML = Object.entries(SORTS).map(([k, [l]]) => `<option value="${k}">${l}</option>`).join('');
+  sel.onchange = () => { S.sort = sel.value; S.dir = SORTS[S.sort][2]; saveS(); renderAll(); };
+  $('#dir').onclick = () => { S.dir *= -1; saveS(); renderAll(); };
+  $('#fr').onchange = e => { S.fr = e.target.value; saveS(); applyView(); };
+  $('#fl').onchange = e => { S.fl = e.target.value; saveS(); applyView(); };
+  let qt; $('#q').oninput = e => { clearTimeout(qt); qt = setTimeout(() => { st.q = e.target.value; applyView(); }, 180); };
+  $('#bSync').onclick = () => loggedIn() ? syncPlaylist() : openSettings();
+  $('#bSettings').onclick = openSettings;
+
+  new IntersectionObserver(es => { if (es[0].isIntersecting) appendMore(); }, { rootMargin:'800px' }).observe($('#sentinel'));
+
+  $('#list').addEventListener('click', e => {
+    const star = e.target.closest('[data-s]');
+    const row = e.target.closest('.row');
+    if (star && row) { e.stopPropagation(); setRating(st.view[+row.dataset.i], +star.dataset.s); return; }
+    if (row) openDetail(+row.dataset.i);
+  });
+
+  document.addEventListener('click', e => {
+    const c = e.target.closest('[data-copy]');
+    if (c) { navigator.clipboard?.writeText(c.dataset.copy).then(() => status('Kopiert ✓', true), () => showErr('Kopieren nicht möglich – bitte manuell markieren.')); }
+  });
+
+  const det = $('#detail');
+  det.addEventListener('click', e => {
+    if (e.target === det) { det.close(); return; }
+    const r = st.view[st.detailIdx];
+    const star = e.target.closest('[data-s]');
+    if (star && r) { setRating(r, +star.dataset.s); return; }
+    const nav = e.target.closest('[data-nav]');
+    if (nav) { openDetail(st.detailIdx + +nav.dataset.nav); return; }
+    if (e.target.closest('[data-close]')) { det.close(); return; }
+    if (e.target.closest('[data-play]') && r?.id) {
+      $('#embed').innerHTML = `<iframe src="https://open.spotify.com/embed/track/${esc(r.id)}?theme=0" width="100%" height="152" frameborder="0" style="border-radius:12px" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>`;
+    }
+  });
+
+  const set = $('#settings');
+  set.addEventListener('close', () => st.settingsOpen = false);
+  set.addEventListener('click', async e => {
+    if (e.target === set || e.target.closest('[data-close]')) { set.close(); return; }
+    const id = e.target.id;
+    if (id === 'cidSave') {
+      const v = $('#cid').value.trim();
+      if (v && !/^[a-f0-9]{32}$/i.test(v)) { showErr('Die Client ID sieht nicht richtig aus (32 Zeichen, 0–9 und a–f).'); return; }
+      if (v !== S.clientId) lsDel('token');
+      S.clientId = v; saveS(); renderSettings(); renderAll(); status('Gespeichert ✓', true);
+    }
+    if (id === 'conn') login();
+    if (id === 'logout') { lsDel('token'); renderSettings(); renderAll(); }
+    if (id === 'plReload') { set.close(); refreshPlaylists(); }
+    if (id === 'recentNow') { const n = await syncRecent(); await recompute(); status(n ? `${n} letzte Wiedergaben geholt ✓` : 'Nichts Neues', true); renderSettings(); }
+    if (id === 'histDel') {
+      if (!confirm('Den kompletten importierten und mitgeschriebenen Hörverlauf löschen? Bewertungen bleiben erhalten.')) return;
+      try { await clearStore('plays'); } catch (er) { dbErr(er); }
+      await recompute(); renderSettings();
+    }
+    if (id === 'featLoad' || id === 'featRetry') {
+      if (!st.snap) { showErr('Erst eine Playlist laden.'); return; }
+      set.close(); await loadFeatures(id === 'featRetry'); status('Audio-Features fertig ✓', true); renderAll();
+    }
+    if (id === 'bkExp') exportBackup($('#bkPlays').checked);
+    if (id === 'bkImpBtn') $('#bkImp').click();
+  });
+  set.addEventListener('change', e => {
+    if (e.target.id === 'autoF') { S.autoFeatures = e.target.checked; saveS(); }
+    if (e.target.id === 'histFile' && e.target.files.length) { importFiles([...e.target.files]); e.target.value = ''; }
+    if (e.target.id === 'bkImp' && e.target.files[0]) { importBackup(e.target.files[0]); e.target.value = ''; }
+  });
+}
+
+/* ========= Start ========= */
+async function init(){
+  bindUI();
+  try { st.db = await openDB(); }
+  catch (e) { showErr('IndexedDB nicht verfügbar: ' + (e.message || e) + ' (privates Surfen?)'); return; }
+  try { if (navigator.storage?.persist && !(await navigator.storage.persisted())) await navigator.storage.persist(); } catch {}
+  await handleCallback();
+  try {
+    const [ratings, feats, albums, artists, pls] = await Promise.all([getAll('ratings'), getAll('features'), getAll('albums'), getAll('artists'), getOne('meta', 'playlists')]);
+    ratings.forEach(x => st.ratings.set(x.id, x));
+    feats.forEach(x => st.feats.set(x.id, x));
+    albums.forEach(x => st.albums.set(x.id, x));
+    artists.forEach(x => st.artists.set(x.id, x));
+    st.playlists = pls?.list || [];
+    if (S.playlistId) st.snap = (await getOne('meta', 'pl:' + S.playlistId)) || null;
+  } catch (e) { dbErr(e); }
+  buildRows(); renderAll();
+  await recompute();
+  if (loggedIn()) {
+    const n = await syncRecent();
+    if (n) await recompute();
+    if (!st.playlists.length) await refreshPlaylists();
+    if (S.playlistId && !st.snap) await syncPlaylist();
+  }
+}
+init();
+</script>
+</body>
+</html>
