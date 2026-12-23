@@ -10,6 +10,7 @@
 <style>
 :root{--bg:#121212;--bg2:#1c1c1c;--bg3:#262626;--line:#2e2e2e;--tx:#f2f2f2;--tx2:#a7a7a7;--ac:#1ed760;--star:#ffc93c;--err:#ff6b6b;--r:12px}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
 a{color:var(--ac)}
 button,select,input{font:inherit;color:inherit}
@@ -89,6 +90,9 @@ h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--tx2)
 .sec{border-top:1px solid var(--line);padding-top:4px;margin-top:14px}
 .sec:first-of-type{border-top:none}
 .embed{margin-top:10px}
+.vh{position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0}
+.drop{position:fixed;inset:12px;z-index:50;border:3px dashed var(--ac);border-radius:18px;background:rgba(18,18,18,.88);display:grid;place-items:center;font-size:20px;font-weight:600;pointer-events:none}
+.dz{border:2px dashed var(--line);border-radius:12px;padding:12px;text-align:center}
 label.cb{display:flex;gap:8px;align-items:center;margin:6px 0}
 </style>
 </head>
@@ -130,6 +134,9 @@ label.cb{display:flex;gap:8px;align-items:center;margin:6px 0}
 <div id="err" class="err" hidden></div>
 <main id="main"><div id="list"></div><div id="sentinel" style="height:1px"></div></main>
 <div id="status" class="status" hidden></div>
+<input type="file" id="histPick" multiple class="vh" tabindex="-1" aria-hidden="true">
+<input type="file" id="histDir" webkitdirectory multiple class="vh" tabindex="-1" aria-hidden="true">
+<div id="dropHint" class="drop" hidden>Dateien hier ablegen zum Importieren</div>
 <dialog id="detail"><div class="dl" id="detailBody"></div></dialog>
 <dialog id="settings"><div class="dl" id="settingsBody"></div></dialog>
 
@@ -525,21 +532,21 @@ function loadJSZip(){
 async function importFiles(files){
   const jsons = [];
   try {
-    status('Lese Dateien …');
+    status(`${files.length} Datei${files.length === 1 ? '' : 'en'} gewählt – lese …`);
     for (const f of files) {
       if (/\.zip$/i.test(f.name)) {
         await loadJSZip();
         const z = await JSZip.loadAsync(f);
         for (const [name, entry] of Object.entries(z.files)) {
           const base = name.split('/').pop();
-          if (entry.dir || !/\.json$/i.test(base) || !/(streaming_?history|endsong)/i.test(base) || /video/i.test(base)) continue;
+          if (entry.dir || !/\.json$/i.test(base) || base.startsWith('._') || /video/i.test(base)) continue;
           jsons.push({ name:base, text:await entry.async('string') });
         }
-      } else if (/\.json$/i.test(f.name)) jsons.push({ name:f.name, text:await f.text() });
+      } else if (/\.json$/i.test(f.name) && !/video/i.test(f.name)) jsons.push({ name:f.name, text:await f.text() });
     }
   } catch (e) { status(''); showErr('Import: ' + e.message); return; }
-  if (!jsons.length) { status(''); showErr('Keine passenden Dateien gefunden. Erwartet: Streaming_History_Audio_*.json, endsong_*.json oder StreamingHistory_music_*.json (oder die ZIP von Spotify).'); return; }
-  let added = 0;
+  if (!jsons.length) { status(''); showErr(`Keine JSON-Dateien gefunden (gewählt: ${files.slice(0, 5).map(f => f.name || '?').join(', ')}${files.length > 5 ? ' …' : ''}). Erwartet: die ZIP von Spotify oder Streaming_History_Audio_*.json / StreamingHistory_music_*.json.`); return; }
+  let added = 0, used = 0;
   for (const { name, text } of jsons) {
     let arr; try { arr = JSON.parse(text); } catch { showErr(name + ' ist kein gültiges JSON – übersprungen.'); continue; }
     if (!Array.isArray(arr)) continue;
@@ -548,11 +555,12 @@ async function importFiles(files){
       try { await putMany('plays', plays.slice(i, i + 5000)); }
       catch (e) { dbErr(e); status(''); await recompute(); return; }
     }
-    added += plays.length;
+    added += plays.length; if (plays.length) used++;
     status(`${name}: ${plays.length.toLocaleString('de-DE')} Song-Wiedergaben`);
   }
   await recompute();
-  status(`Import fertig: ${added.toLocaleString('de-DE')} Song-Wiedergaben übernommen ✓`, true);
+  if (!added) { showErr(`In ${jsons.length} JSON-Datei(en) war kein Hörverlauf (z. B. nur Playlists oder Kontodaten). Gesucht werden Dateien wie Streaming_History_Audio_….json.`); status(''); return; }
+  status(`Import fertig: ${added.toLocaleString('de-DE')} Song-Wiedergaben aus ${used} Datei(en) übernommen ✓`, true);
   if (st.settingsOpen) renderSettings();
 }
 
@@ -835,7 +843,8 @@ async function renderSettings(){
     <div class="sec"><h3>Hörverlauf (Streams)</h3>
       <p>${st.hist.count ? `${fmtNum(st.hist.count)} Wiedergaben vom ${fmtDate(st.hist.from)} bis ${fmtDate(st.hist.to)}${st.hist.recent ? ` · davon ${fmtNum(st.hist.recent)} vom Tool mitgeschrieben` : ''}` : 'Noch nichts importiert.'}</p>
       <p class="muted">So bekommst du ihn: <a href="https://www.spotify.com/account/privacy/" target="_blank" rel="noopener">spotify.com/account/privacy</a> → „Daten herunterladen“ → <b>Erweiterter Streamingverlauf</b> anhaken → anfordern und per Mail bestätigen. Das dauert bis zu 30 Tage, der Download-Link gilt dann nur 14 Tage. Die ZIP direkt hier auswählen (oder die JSON-Dateien daraus). Die schnelleren „Kontodaten“ (nur letztes Jahr, ohne Skips-Details) gehen auch.</p>
-      <div class="inl"><input type="file" id="histFile" multiple accept=".json,.zip,application/json,application/zip"></div>
+      <div class="dz"><div class="inl" style="justify-content:center"><button class="pri" id="histBtn">Dateien auswählen</button><button id="histDirBtn">Ganzen Ordner wählen</button></div>
+      <p class="muted" style="margin:8px 0 0">ZIP von Spotify oder die JSON-Dateien daraus (mehrere auf einmal möglich). Am PC auch per Ziehen &amp; Ablegen.</p></div>
       <div class="inl" style="margin-top:8px">${tok ? '<button id="recentNow">Letzte Wiedergaben jetzt holen</button>' : ''}<button class="danger" id="histDel">Hörverlauf löschen</button></div>
       <p class="muted">Ein Stream zählt ab 30 Sekunden Wiedergabe (wie bei stats.fm). Mehrfach-Import derselben Dateien ist unschädlich.</p>
     </div>
@@ -923,6 +932,22 @@ function bindUI(){
     }
   });
 
+  for (const inp of [$('#histPick'), $('#histDir')]) inp.addEventListener('change', () => {
+    const files = [...inp.files]; inp.value = '';
+    if (files.length) importFiles(files);
+  });
+  let dragN = 0;
+  const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
+  document.addEventListener('dragenter', e => { if (!hasFiles(e)) return; e.preventDefault(); dragN++; $('#dropHint').hidden = false; });
+  document.addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
+  document.addEventListener('dragleave', () => { if (--dragN <= 0) { dragN = 0; $('#dropHint').hidden = true; } });
+  document.addEventListener('drop', e => {
+    if (!hasFiles(e)) return;
+    e.preventDefault(); dragN = 0; $('#dropHint').hidden = true;
+    const files = [...e.dataTransfer.files];
+    if (files.length) importFiles(files);
+  });
+
   const set = $('#settings');
   set.addEventListener('close', () => st.settingsOpen = false);
   set.addEventListener('click', async e => {
@@ -947,12 +972,13 @@ function bindUI(){
       if (!st.snap) { showErr('Erst eine Playlist laden.'); return; }
       set.close(); await loadFeatures(id === 'featRetry'); status('Audio-Features fertig ✓', true); renderAll();
     }
+    if (id === 'histBtn') $('#histPick').click();
+    if (id === 'histDirBtn') $('#histDir').click();
     if (id === 'bkExp') exportBackup($('#bkPlays').checked);
     if (id === 'bkImpBtn') $('#bkImp').click();
   });
   set.addEventListener('change', e => {
     if (e.target.id === 'autoF') { S.autoFeatures = e.target.checked; saveS(); }
-    if (e.target.id === 'histFile' && e.target.files.length) { importFiles([...e.target.files]); e.target.value = ''; }
     if (e.target.id === 'bkImp' && e.target.files[0]) { importBackup(e.target.files[0]); e.target.value = ''; }
   });
 }
